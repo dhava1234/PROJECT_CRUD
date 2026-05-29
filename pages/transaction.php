@@ -1,299 +1,732 @@
+<?php
+include 'config/koneksi.php';
+
+/*
+|--------------------------------------------------------------------------
+| SEARCH & CATEGORY FILTER
+|--------------------------------------------------------------------------
+*/
+
+$search = isset($_GET['search']) ? $_GET['search'] : '';
+
+$category = isset($_GET['category']) ? $_GET['category'] : 'All Menus';
+
+
+
+/*
+|--------------------------------------------------------------------------
+| QUERY PRODUCT
+|--------------------------------------------------------------------------
+*/
+
+$query = "
+    SELECT 
+        products.*,
+        categories.category_name AS category_name
+    FROM products
+    LEFT JOIN categories
+    ON products.category_id = categories.id
+    WHERE 1
+";
+
+
+// SEARCH
+if ($search != '') {
+
+    $query .= " 
+        AND products.product_name 
+        LIKE '%$search%'
+    ";
+}
+
+
+// CATEGORY
+if ($category != 'All Menus') {
+
+    $query .= "
+        AND categories.category_name = '$category'
+    ";
+}
+
+
+$query .= " ORDER BY products.id DESC";
+
+
+$selectProducts = mysqli_query($koneksi, $query);
+
+$products = mysqli_fetch_all($selectProducts, MYSQLI_ASSOC);
+
+
+
+/*
+|--------------------------------------------------------------------------
+| AMBIL CATEGORY
+|--------------------------------------------------------------------------
+*/
+
+$selectCategories = mysqli_query($koneksi, "
+    SELECT * FROM categories
+");
+
+$categories = mysqli_fetch_all($selectCategories, MYSQLI_ASSOC);
+
+?>
+
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
-  <meta http-equiv="x-ua-compatible" content="ie=edge" />
-  <title>Material Design for Bootstrap</title>
-  <!-- MDB icon -->
-  <link rel="icon" href="img/mdb-favicon.ico" type="image/x-icon" />
-  <!-- Font Awesome -->
-  <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.15.2/css/all.css" />
-  <!-- Google Fonts Roboto -->
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700;900&display=swap" />
-  <!-- MDB -->
-  <link rel="stylesheet" href="css/bootstrap-shopping-carts.min.css" />
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Mini E-Commerce</title>
+
+    <!-- Bootstrap -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <style>
+        body {
+            background: #f5f5f5;
+        }
+
+        .product-card {
+            border: none;
+            border-radius: 12px;
+            overflow: hidden;
+            transition: 0.3s;
+        }
+
+        .product-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .product-card img {
+            height: 220px;
+            object-fit: cover;
+        }
+
+        .cart-box {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            position: sticky;
+            top: 20px;
+        }
+
+        .qty-box {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .qty-box button {
+            width: 30px;
+            height: 30px;
+            border: none;
+            border-radius: 5px;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .btn-minus {
+            background: red;
+        }
+
+        .btn-plus {
+            background: green;
+        }
+
+        a {
+            text-decoration: none;
+        }
+
+        .category-btn {
+            border: none;
+            padding: 8px 15px;
+            border-radius: 20px;
+            background: white;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+
+        .active-category {
+            background: #0d6efd;
+            color: white;
+        }
+
+        .search-box {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+        }
+    </style>
+
 </head>
 
 <body>
-  <!-- Start your project here-->
-  <style>
-    @media (min-width: 1025px) {
-      .h-custom {
-        height: 100vh !important;
-      }
-    }
 
-    .number-input input[type="number"] {
-      -webkit-appearance: textfield;
-      -moz-appearance: textfield;
-      appearance: textfield;
-    }
+    <div class="container mt-5">
 
-    .number-input input[type=number]::-webkit-inner-spin-button,
-    .number-input input[type=number]::-webkit-outer-spin-button {
-      -webkit-appearance: none;
-    }
+        <!-- SEARCH -->
+        <div class="search-box shadow-sm mb-4">
 
-    .number-input button {
-      -webkit-appearance: none;
-      background-color: transparent;
-      border: none;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      margin: 0;
-      position: relative;
-    }
+            <form method="GET">
 
-    .number-input button:before,
-    .number-input button:after {
-      display: inline-block;
-      position: absolute;
-      content: '';
-      height: 2px;
-      transform: translate(-50%, -50%);
-    }
+                <div class="row">
 
-    .number-input button.plus:after {
-      transform: translate(-50%, -50%) rotate(90deg);
-    }
+                    <div class="col-md-10">
 
-    .number-input input[type=number] {
-      text-align: center;
-    }
+                        <input type="text" name="search" class="form-control" placeholder="Cari makanan atau minuman..."
+                            value="<?= $search; ?>">
 
-    .number-input.number-input {
-      border: 1px solid #ced4da;
-      width: 10rem;
-      border-radius: .25rem;
-    }
-
-    .number-input.number-input button {
-      width: 2.6rem;
-      height: .7rem;
-    }
-
-    .number-input.number-input button.minus {
-      padding-left: 10px;
-    }
-
-    .number-input.number-input button:before,
-    .number-input.number-input button:after {
-      width: .7rem;
-      background-color: #495057;
-    }
-
-    .number-input.number-input input[type=number] {
-      max-width: 4rem;
-      padding: .5rem;
-      border: 1px solid #ced4da;
-      border-width: 0 1px;
-      font-size: 1rem;
-      height: 2rem;
-      color: #495057;
-    }
-
-    @media not all and (min-resolution:.001dpcm) {
-      @supports (-webkit-appearance: none) and (stroke-color:transparent) {
-
-        .number-input.def-number-input.safari_only button:before,
-        .number-input.def-number-input.safari_only button:after {
-          margin-top: -.3rem;
-        }
-      }
-    }
-
-    .shopping-cart .def-number-input.number-input {
-      border: none;
-    }
-
-    .shopping-cart .def-number-input.number-input input[type=number] {
-      max-width: 2rem;
-      border: none;
-    }
-
-    .shopping-cart .def-number-input.number-input input[type=number].black-text,
-    .shopping-cart .def-number-input.number-input input.btn.btn-link[type=number],
-    .shopping-cart .def-number-input.number-input input.md-toast-close-button[type=number]:hover,
-    .shopping-cart .def-number-input.number-input input.md-toast-close-button[type=number]:focus {
-      color: #212529 !important;
-    }
-
-    .shopping-cart .def-number-input.number-input button {
-      width: 1rem;
-    }
-
-    .shopping-cart .def-number-input.number-input button:before,
-    .shopping-cart .def-number-input.number-input button:after {
-      width: .5rem;
-    }
-
-    .shopping-cart .def-number-input.number-input button.minus:before,
-    .shopping-cart .def-number-input.number-input button.minus:after {
-      background-color: #9e9e9e;
-    }
-
-    .shopping-cart .def-number-input.number-input button.plus:before,
-    .shopping-cart .def-number-input.number-input button.plus:after {
-      background-color: #4285f4;
-    }
-  </style>
-  <section class="h-100 h-custom" style="background-color: #eee;">
-    <div class="container h-100 py-5">
-      <div class="row d-flex justify-content-center align-items-center h-100">
-        <div class="col">
-          <div class="card shopping-cart" style="border-radius: 15px;">
-            <div class="card-body text-black">
-
-              <div class="row">
-                <div class="col-lg-6 px-5 py-4">
-
-                  <h3 class="mb-5 pt-2 text-center fw-bold text-uppercase">Your products</h3>
-
-                  <div class="d-flex align-items-center mb-5">
-                    <div class="flex-shrink-0">
-                      <img src="https://mdbcdn.b-cdn.net/img/Photos/Horizontal/E-commerce/Products/13.webp"
-                        class="img-fluid" style="width: 150px;" alt="Generic placeholder image">
                     </div>
-                    <div class="flex-grow-1 ms-3">
-                      <a href="#!" class="float-end text-black"><i class="fas fa-times"></i></a>
-                      <h5 class="text-primary">Samsung Galaxy M11 64GB</h5>
-                      <h6 style="color: #9e9e9e;">Color: white</h6>
-                      <div class="d-flex align-items-center">
-                        <p class="fw-bold mb-0 me-5 pe-3">799$</p>
-                        <div class="def-number-input number-input safari_only">
-                          <button onclick="this.parentNode.querySelector('input[type=number]').stepDown()"
-                            class="minus"></button>
-                          <input class="quantity fw-bold text-black" min="0" name="quantity" value="1"
-                            type="number">
-                          <button onclick="this.parentNode.querySelector('input[type=number]').stepUp()"
-                            class="plus"></button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
 
-                  <div class="d-flex align-items-center mb-5">
-                    <div class="flex-shrink-0">
-                      <img src="https://mdbcdn.b-cdn.net/img/Photos/Horizontal/E-commerce/Products/6.webp"
-                        class="img-fluid" style="width: 150px;" alt="Generic placeholder image">
-                    </div>
-                    <div class="flex-grow-1 ms-3">
-                      <a href="#!" class="float-end text-black"><i class="fas fa-times"></i></a>
-                      <h5 class="text-primary">Headphones Bose 35 II</h5>
-                      <h6 style="color: #9e9e9e;">Color: Red</h6>
-                      <div class="d-flex align-items-center">
-                        <p class="fw-bold mb-0 me-5 pe-3">239$</p>
-                        <div class="def-number-input number-input safari_only">
-                          <button onclick="this.parentNode.querySelector('input[type=number]').stepDown()"
-                            class="minus"></button>
-                          <input class="quantity fw-bold text-black" min="0" name="quantity" value="1"
-                            type="number">
-                          <button onclick="this.parentNode.querySelector('input[type=number]').stepUp()"
-                            class="plus"></button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                    <div class="col-md-2">
 
-                  <div class="d-flex align-items-center mb-5">
-                    <div class="flex-shrink-0">
-                      <img src="https://mdbcdn.b-cdn.net/img/Photos/Horizontal/E-commerce/Products/1.webp"
-                        class="img-fluid" style="width: 150px;" alt="Generic placeholder image">
-                    </div>
-                    <div class="flex-grow-1 ms-3">
-                      <a href="#!" class="float-end text-black"><i class="fas fa-times"></i></a>
-                      <h5 class="text-primary">iPad 9.7 6-gen WiFi 32GB</h5>
-                      <h6 style="color: #9e9e9e;">Color: rose pink</h6>
-                      <div class="d-flex align-items-center">
-                        <p class="fw-bold mb-0 me-5 pe-3">659$</p>
-                        <div class="def-number-input number-input safari_only">
-                          <button onclick="this.parentNode.querySelector('input[type=number]').stepDown()"
-                            class="minus"></button>
-                          <input class="quantity fw-bold text-black" min="0" name="quantity" value="2"
-                            type="number">
-                          <button onclick="this.parentNode.querySelector('input[type=number]').stepUp()"
-                            class="plus"></button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                        <button class="btn btn-primary w-100">
+                            Search
+                        </button>
 
-                  <hr class="mb-4" style="height: 2px; background-color: #1266f1; opacity: 1;">
-
-                  <div class="d-flex justify-content-between px-x">
-                    <p class="fw-bold">Discount:</p>
-                    <p class="fw-bold">95$</p>
-                  </div>
-                  <div class="d-flex justify-content-between p-2 mb-2" style="background-color: #e1f5fe;">
-                    <h5 class="fw-bold mb-0">Total:</h5>
-                    <h5 class="fw-bold mb-0">2261$</h5>
-                  </div>
+                    </div>
 
                 </div>
-                <div class="col-lg-6 px-5 py-4">
 
-                  <h3 class="mb-5 pt-2 text-center fw-bold text-uppercase">Payment</h3>
+            </form>
 
-                  <form class="mb-5">
+        </div>
 
-                    <div class="form-outline mb-5">
-                      <input type="text" id="typeText" class="form-control form-control-lg" siez="17"
-                        value="1234 5678 9012 3457" minlength="19" maxlength="19" />
-                      <label class="form-label" for="typeText">Card Number</label>
-                    </div>
 
-                    <div class="form-outline mb-5">
-                      <input type="text" id="typeName" class="form-control form-control-lg" siez="17"
-                        value="John Smith" />
-                      <label class="form-label" for="typeName">Name on card</label>
-                    </div>
 
-                    <div class="row">
-                      <div class="col-md-6 mb-5">
-                        <div class="form-outline">
-                          <input type="text" id="typeExp" class="form-control form-control-lg" value="01/22"
-                            size="7" id="exp" minlength="7" maxlength="7" />
-                          <label class="form-label" for="typeExp">Expiration</label>
+        <!-- CATEGORY -->
+        <div class="mb-4">
+
+            <!-- ALL MENU -->
+            <a href="?page=transaction&category=All Menus">
+
+                <button class="category-btn <?= ($category == 'All Menus') ? 'active-category' : ''; ?>">
+
+                    All Menus
+
+                </button>
+
+            </a>
+
+
+            <!-- LOOP CATEGORY -->
+            <?php foreach ($categories as $cat) : ?>
+
+                <a href="?page=transaction&category=<?= $cat['category_name']; ?>">
+
+                    <button class="category-btn <?= ($category == $cat['category_name']) ? 'active-category' : ''; ?>">
+
+                        <?= $cat['category_name']; ?>
+
+                    </button>
+
+                </a>
+
+            <?php endforeach; ?>
+
+        </div>
+
+
+
+        <div class="row">
+
+            <!-- PRODUCT -->
+            <div class="col-md-8">
+
+                <div class="row">
+
+                    <?php if (count($products) > 0) : ?>
+
+                        <?php foreach ($products as $product) : ?>
+
+                            <div class="col-md-4 mb-4">
+
+                                <div class="card product-card shadow-sm h-100">
+
+                                    <!-- IMAGE -->
+                                    <img src="assets/uploads/<?= $product['products_image']; ?>" class="card-img-top" alt="">
+
+                                    <div class="card-body d-flex flex-column">
+
+                                        <!-- CATEGORY -->
+                                        <small class="text-primary mb-2">
+
+                                            <?= $product['category_name']; ?>
+
+                                        </small>
+
+                                        <!-- PRODUCT NAME -->
+                                        <h5>
+
+                                            <?= $product['product_name']; ?>
+
+                                        </h5>
+
+                                        <!-- DESCRIPTION -->
+                                        <p class="text-muted">
+
+                                            <?= $product['description']; ?>
+
+                                        </p>
+
+                                        <!-- PRICE -->
+                                        <h5 class="fw-bold mb-3">
+
+                                            Rp. <?= number_format($product['price']); ?>
+
+                                        </h5>
+
+                                        <!-- BUTTON -->
+                                        <button class="btn btn-primary btn-add-cart mt-auto" data-id="<?= $product['id']; ?>"
+                                            data-name="<?= $product['product_name']; ?>" data-price="<?= $product['price']; ?>">
+
+                                            Tambahkan Ke Keranjang
+
+                                        </button>
+
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+                        <?php endforeach; ?>
+
+                    <?php else : ?>
+
+                        <div class="col-md-12">
+
+                            <div class="alert alert-danger">
+
+                                Product tidak ditemukan
+
+                            </div>
+
                         </div>
-                      </div>
-                      <div class="col-md-6 mb-5">
-                        <div class="form-outline">
-                          <input type="password" id="typeText" class="form-control form-control-lg"
-                            value="&#9679;&#9679;&#9679;" size="1" minlength="3" maxlength="3" />
-                          <label class="form-label" for="typeText">Cvv</label>
-                        </div>
-                      </div>
-                    </div>
 
-                    <p class="mb-5">Lorem ipsum dolor sit amet consectetur, adipisicing elit <a
-                        href="#!">obcaecati sapiente</a>.</p>
-
-                    <button type="button" class="btn btn-primary btn-block btn-lg">Buy now</button>
-
-                    <h5 class="fw-bold mb-5" style="position: absolute; bottom: 0;">
-                      <a href="#!"><i class="fas fa-angle-left me-2"></i>Back to shopping</a>
-                    </h5>
-
-                  </form>
+                    <?php endif; ?>
 
                 </div>
-              </div>
 
             </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-  <!-- End your project here-->
 
-  <!-- MDB -->
-  <script type="text/javascript" src="js/mdb.min.js"></script>
-  <!-- Custom scripts -->
-  <script type="text/javascript"></script>
+
+
+            <!-- CART -->
+            <div class="col-md-4">
+
+                <div class="cart-box shadow">
+
+                    <h4 class="mb-4">
+                        Keranjang Belanja
+                    </h4>
+
+                    <table class="table">
+
+                        <thead>
+
+                            <tr>
+                                <th>Produk</th>
+                                <th>Total</th>
+                            </tr>
+
+                        </thead>
+
+                        <tbody id="cart-list">
+
+                        </tbody>
+
+                    </table>
+
+                    <hr>
+
+                    <h6 class="mb-2">
+                        Tax 10% :
+                        Rp. <span id="tax-price">0</span>
+                    </h6>
+
+                    <h5>
+                        Total Bayar :
+                        Rp. <span id="total-price">0</span>
+                    </h5>
+
+                    <button class="btn btn-success w-100 mt-3" id="checkout-btn">
+
+                        Checkout & Bayar
+
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+
+    <!-- MODAL PEMBAYARAN -->
+    <div class="modal fade" id="paymentModal" tabindex="-1">
+
+        <div class="modal-dialog">
+
+            <div class="modal-content">
+
+                <div class="modal-header">
+
+                    <h5 class="modal-title">
+                        Pembayaran QRIS
+                    </h5>
+
+                    <button type="button" class="btn-close" data-bs-dismiss="modal">
+                    </button>
+
+                </div>
+
+                <div class="modal-body text-center">
+
+                    <h5 class="mb-3">
+                        Scan QRIS
+                    </h5>
+
+                    <img src="https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=Pembayaran-Berhasil" alt=""
+                        class="img-fluid">
+
+                    <hr>
+
+                    <table class="table text-start">
+
+                        <tr>
+                            <td>Subtotal</td>
+                            <td>
+                                Rp. <span id="subtotal-bill">0</span>
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td>Tax 10%</td>
+                            <td>
+                                Rp. <span id="tax-bill">0</span>
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td>Discount</td>
+                            <td>
+                                Rp. <span id="discount-bill">0</span>
+                            </td>
+                        </tr>
+
+                        <tr class="fw-bold">
+                            <td>Total Bill</td>
+                            <td>
+                                Rp. <span id="payment-total">0</span>
+                            </td>
+                        </tr>
+
+                    </table>
+
+                    <button class="btn btn-success w-100 mt-3" onclick="finishPayment()">
+
+                        Sudah Bayar
+
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+
+    <!-- BOOTSTRAP JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+
+
+    <script>
+        let cart = [];
+
+
+
+        // TAMBAH KE KERANJANG
+        document.querySelectorAll('.btn-add-cart').forEach((button) => {
+
+            button.addEventListener('click', function() {
+
+                let id = this.getAttribute('data-id');
+
+                let name = this.getAttribute('data-name');
+
+                let price = parseInt(
+                    this.getAttribute('data-price')
+                );
+
+
+
+                let existingProduct = cart.find(item => item.id == id);
+
+
+
+                if (existingProduct) {
+
+                    existingProduct.qty += 1;
+
+                } else {
+
+                    cart.push({
+                        id: id,
+                        name: name,
+                        price: price,
+                        qty: 1
+                    });
+
+                }
+
+                renderCart();
+
+            });
+
+        });
+
+
+
+
+        // RENDER CART
+        function renderCart() {
+
+            let cartList = document.getElementById('cart-list');
+
+            cartList.innerHTML = '';
+
+            let subtotal = 0;
+
+
+
+            cart.forEach((item, index) => {
+
+                let itemSubtotal = item.price * item.qty;
+
+                subtotal += itemSubtotal;
+
+
+
+                cartList.innerHTML += `
+
+                    <tr>
+
+                        <td>
+
+                            <b>${item.name}</b>
+
+                            <div class="qty-box mt-2">
+
+                                <button 
+                                    class="btn-minus"
+                                    onclick="minusQty(${index})"
+                                >
+                                    -
+                                </button>
+
+                                <span>${item.qty}</span>
+
+                                <button 
+                                    class="btn-plus"
+                                    onclick="plusQty(${index})"
+                                >
+                                    +
+                                </button>
+
+                            </div>
+
+                        </td>
+
+                        <td>
+                            Rp. ${itemSubtotal.toLocaleString()}
+                        </td>
+
+                    </tr>
+
+                `;
+
+            });
+
+
+
+            // TAX 10%
+            let tax = subtotal * 0.10;
+
+
+
+            // DISCOUNT
+            let discount = 0;
+
+            if (subtotal >= 100000) {
+
+                discount = 10000;
+
+            }
+
+
+
+            // GRAND TOTAL
+            let grandTotal = subtotal + tax - discount;
+
+
+
+            // TAMPILKAN TAX
+            document.getElementById('tax-price')
+                .innerHTML = tax.toLocaleString();
+
+
+
+            // TAMPILKAN TOTAL
+            document.getElementById('total-price')
+                .innerHTML = grandTotal.toLocaleString();
+
+        }
+
+
+
+
+        // TAMBAH QTY
+        function plusQty(index) {
+
+            cart[index].qty += 1;
+
+            renderCart();
+
+        }
+
+
+
+
+        // KURANG QTY
+        function minusQty(index) {
+
+            if (cart[index].qty > 1) {
+
+                cart[index].qty -= 1;
+
+            } else {
+
+                cart.splice(index, 1);
+
+            }
+
+            renderCart();
+
+        }
+
+
+
+
+        // CHECKOUT QRIS
+        document.getElementById('checkout-btn')
+            .addEventListener('click', function() {
+
+                if (cart.length == 0) {
+
+                    alert('Keranjang masih kosong');
+
+                    return;
+
+                }
+
+                let subtotal = 0;
+
+
+
+                cart.forEach((item) => {
+
+                    subtotal += item.price * item.qty;
+
+                });
+
+
+
+                // TAX
+                let tax = subtotal * 0.10;
+
+
+
+                // DISCOUNT
+                let discount = 0;
+
+                if (subtotal >= 100000) {
+
+                    discount = 10000;
+
+                }
+
+
+
+                // TOTAL
+                let grandTotal = subtotal + tax - discount;
+
+
+
+                // TAMPILKAN DATA
+                document.getElementById('subtotal-bill')
+                    .innerHTML = subtotal.toLocaleString();
+
+                document.getElementById('tax-bill')
+                    .innerHTML = tax.toLocaleString();
+
+                document.getElementById('discount-bill')
+                    .innerHTML = discount.toLocaleString();
+
+                document.getElementById('payment-total')
+                    .innerHTML = grandTotal.toLocaleString();
+
+
+
+                // MODAL
+                let paymentModal = new bootstrap.Modal(
+                    document.getElementById('paymentModal')
+                );
+
+                paymentModal.show();
+
+            });
+
+
+
+
+        // SELESAI BAYAR
+        function finishPayment() {
+
+            alert('Pembayaran berhasil');
+
+
+
+            // RESET CART
+            cart = [];
+
+            renderCart();
+
+
+
+            // TUTUP MODAL
+            let modal = bootstrap.Modal.getInstance(
+                document.getElementById('paymentModal')
+            );
+
+            modal.hide();
+
+        }
+    </script>
+
 </body>
 
 </html>

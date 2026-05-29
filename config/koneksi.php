@@ -3,10 +3,9 @@ $servername = "localhost";
 $username = "root";
 $password = "";
 $dbname = "project_crud";
-$port = 8111;
 
 // Create connection
-$koneksi = new mysqli($servername, $username, $password, $dbname, $port);
+$koneksi = new mysqli($servername, $username, $password, $dbname);
 
 // Check connection
 if (!$koneksi) {
