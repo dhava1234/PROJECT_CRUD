@@ -632,77 +632,107 @@ $categories = mysqli_fetch_all($selectCategories, MYSQLI_ASSOC);
 
 
         // CHECKOUT QRIS
-        document.getElementById('checkout-btn')
-            .addEventListener('click', function() {
+        // CHECKOUT
+        // CHECKOUT QRIS
+        // CHECKOUT QRIS
+        document.getElementById('checkout-btn').addEventListener('click', function() {
 
-                if (cart.length == 0) {
+            if (cart.length === 0) {
+                alert('Keranjang masih kosong');
+                return;
+            }
 
-                    alert('Keranjang masih kosong');
+            let subtotal = 0;
 
-                    return;
-
-                }
-
-                let subtotal = 0;
-
-
-
-                cart.forEach((item) => {
-
-                    subtotal += item.price * item.qty;
-
-                });
-
-
-
-                // TAX
-                let tax = subtotal * 0.10;
-
-
-
-                // DISCOUNT
-                let discount = 0;
-
-                if (subtotal >= 100000) {
-
-                    discount = 10000;
-
-                }
-
-
-
-                // TOTAL
-                let grandTotal = subtotal + tax - discount;
-
-
-
-                // TAMPILKAN DATA
-                document.getElementById('subtotal-bill')
-                    .innerHTML = subtotal.toLocaleString();
-
-                document.getElementById('tax-bill')
-                    .innerHTML = tax.toLocaleString();
-
-                document.getElementById('discount-bill')
-                    .innerHTML = discount.toLocaleString();
-
-                document.getElementById('payment-total')
-                    .innerHTML = grandTotal.toLocaleString();
-
-
-
-                // MODAL
-                let paymentModal = new bootstrap.Modal(
-                    document.getElementById('paymentModal')
-                );
-
-                paymentModal.show();
-
+            cart.forEach(item => {
+                subtotal += item.price * item.qty;
             });
 
+            let tax = subtotal * 0.10;
 
+            let discount = 0;
 
+            if (subtotal >= 100000) {
+                discount = 10000;
+            }
 
+            let grandTotal = Math.round(subtotal + tax - discount);
+
+            console.log("Grand Total:", grandTotal);
+
+            fetch('config/create-payment.php', {
+
+                    method: 'POST',
+
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded'
+                    },
+
+                    body: 'total=' + grandTotal
+
+                })
+
+                .then(response => response.json())
+
+                .then(data => {
+
+                    console.log("Response Midtrans:", data);
+
+                    if (data.error) {
+                        alert(data.error);
+                        return;
+                    }
+
+                    if (!data.token) {
+                        alert('Token Midtrans tidak ditemukan');
+                        return;
+                    }
+
+                    snap.pay(data.token, {
+
+                        onSuccess: function(result) {
+
+                            alert('Pembayaran berhasil');
+
+                            cart = [];
+                            renderCart();
+
+                            console.log(result);
+
+                            window.location.href =
+                                'invoice.php?order_id=' + result.order_id;
+                        },
+
+                        onPending: function(result) {
+
+                            alert('Menunggu pembayaran');
+
+                            console.log(result);
+                        },
+
+                        onError: function(result) {
+
+                            alert('Pembayaran gagal');
+
+                            console.log(result);
+                        },
+
+                        onClose: function() {
+
+                            alert('Popup pembayaran ditutup');
+                        }
+                    });
+
+                })
+
+                .catch(error => {
+
+                    console.error(error);
+
+                    alert('Terjadi kesalahan saat membuat transaksi');
+                });
+
+        });
         // SELESAI BAYAR
         function finishPayment() {
 
@@ -725,6 +755,8 @@ $categories = mysqli_fetch_all($selectCategories, MYSQLI_ASSOC);
             modal.hide();
 
         }
+    </script>
+    <script src="https://app.sandbox.midtrans.com/snap/snap.js" data-client-key="Mid-client-I2BRQImbPYTCYZ1X">
     </script>
 
 </body>
